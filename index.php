@@ -34,6 +34,326 @@ $notices = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CNBS | Community Notice Board System</title>
     <link rel="stylesheet" href="CSS/style.css">
+    <style>
+        :root {
+            --navy-dark: #1c1a18;
+            --navy: #292929;
+            --green: #b67c3b;
+            --green-hover: #967744;
+            --bg-light: #faf7f2;
+            --text-dark: #292929;
+            --text-muted: #5c5349;
+            --white: #ffffff;
+            --border: #e6ddd0;
+        }
+
+        html,
+        body {
+            overflow-x: hidden;
+            max-width: 100%;
+        }
+
+        body {
+            background-color: var(--white);
+            color: var(--text-dark);
+        }
+
+        .navbar {
+            background-color: var(--navy-dark);
+            border-bottom: 1px solid rgba(214, 183, 124, 0.25);
+        }
+
+        .brand-badge {
+            background-color: var(--navy);
+            color: #d6b77c;
+            border: 1px solid rgba(214, 183, 124, 0.45);
+        }
+
+        .nav-links a:hover {
+            color: #d6b77c;
+        }
+
+        .btn-green {
+            background-color: #b67c3b;
+            color: var(--white);
+        }
+
+        .btn-green:hover {
+            background-color: #d6b77c;
+            color: var(--navy-dark);
+        }
+
+        .btn-outline {
+            border-color: #d6b77c;
+            color: #d6b77c;
+        }
+
+        .btn-outline:hover {
+            background-color: #d6b77c;
+            color: var(--navy-dark);
+        }
+
+        .btn-white {
+            background-color: var(--white);
+            color: var(--navy-dark);
+        }
+
+        .btn-white:hover {
+            background-color: #d6b77c;
+            color: var(--navy-dark);
+        }
+
+        .hero {
+            background: linear-gradient(135deg, #1c1a18 0%, #292929 55%, #3d3126 100%);
+            color: var(--white);
+        }
+
+        .hero-tag {
+            background-color: rgba(214, 183, 124, 0.16);
+            color: #d6b77c;
+            border-color: rgba(214, 183, 124, 0.45);
+        }
+
+        .hero p {
+            color: #ebe3d5;
+        }
+
+        .section-eyebrow {
+            color: #967744;
+        }
+
+        .section-eyebrow.light {
+            color: #d6b77c;
+        }
+
+        .section-title,
+        .section-header-row h2,
+        .about-text h2,
+        .contact-info h2,
+        .contact-form h3,
+        .cat-card h3,
+        .notice-body h3 {
+            color: var(--navy-dark);
+        }
+
+        .category-strip,
+        .notices-section {
+            background-color: var(--white);
+        }
+
+        .cat-card {
+            background-color: var(--white);
+            border-color: var(--border);
+        }
+
+        .cat-card:hover {
+            border-color: #b67c3b;
+        }
+
+        .about-section,
+        .contact-section {
+            background-color: var(--bg-light);
+        }
+
+        .about-card-main {
+            background-color: var(--navy);
+            color: var(--white);
+        }
+
+        .about-card-main h3 {
+            color: #d6b77c;
+        }
+
+        .about-card-main p {
+            color: #ebe3d5;
+        }
+
+        .stat-badge {
+            background-color: #b67c3b;
+            color: var(--white);
+            box-shadow: 0 8px 20px rgba(182, 124, 59, 0.3);
+        }
+
+        .check-list li::before {
+            color: #967744;
+        }
+
+        .pill.active,
+        .pill:hover {
+            background-color: var(--navy-dark);
+            color: #d6b77c;
+            border-color: var(--navy-dark);
+        }
+
+        .notice-banner {
+            background: linear-gradient(135deg, #292929 0%, #3d3126 100%);
+        }
+
+        .notice-priority {
+            background-color: #b67c3b;
+            color: var(--white);
+        }
+
+        .read-more {
+            color: #967744;
+        }
+
+        .read-more:hover {
+            color: #b67c3b;
+        }
+
+        .roles-band {
+            background-color: var(--navy-dark);
+            color: var(--white);
+        }
+
+        .role-card {
+            background-color: var(--navy);
+            border-color: rgba(214, 183, 124, 0.2);
+        }
+
+        .role-card.featured {
+            background-color: #b67c3b;
+            border-color: #d6b77c;
+        }
+
+        .role-avatar {
+            background-color: rgba(214, 183, 124, 0.18);
+            color: #d6b77c;
+        }
+
+        .role-card.featured .role-avatar {
+            background-color: rgba(255, 255, 255, 0.22);
+            color: var(--white);
+        }
+
+        .contact-form {
+            background-color: var(--white);
+            border-color: var(--border);
+        }
+
+        .contact-form input:focus,
+        .contact-form textarea:focus {
+            border-color: #b67c3b;
+        }
+
+        .footer {
+            background-color: var(--navy-dark);
+            color: #dfd6c7;
+            border-top: 1px solid rgba(214, 183, 124, 0.2);
+        }
+
+        .footer-links a:hover {
+            color: #d6b77c;
+        }
+
+        /* Mobile & In-App View Adjustments */
+        @media (max-width: 850px) {
+            .nav-links {
+                display: none;
+            }
+
+            .about-grid,
+            .contact-grid {
+                grid-template-columns: 1fr;
+                gap: 28px;
+            }
+
+            .hero {
+                padding: 60px 0 80px;
+            }
+
+            .hero h1 {
+                font-size: 2rem;
+            }
+        }
+
+        @media (max-width: 540px) {
+            .container {
+                width: 92%;
+            }
+
+            .nav-flex {
+                gap: 10px;
+            }
+
+            .brand-text {
+                font-size: 0.92rem;
+                line-height: 1.2;
+            }
+
+            .nav-actions {
+                width: 100%;
+                gap: 8px;
+            }
+
+            .nav-actions .btn {
+                flex: 1;
+                padding: 8px 12px;
+                font-size: 0.88rem;
+                text-align: center;
+            }
+
+            .hero {
+                padding: 48px 0 68px;
+            }
+
+            .hero h1 {
+                font-size: 1.65rem;
+                overflow-wrap: anywhere;
+            }
+
+            .hero p {
+                font-size: 0.96rem;
+            }
+
+            .hero-buttons {
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .hero-buttons .btn {
+                width: 100%;
+                text-align: center;
+            }
+
+            .section-title,
+            .section-header-row h2,
+            .about-text h2,
+            .contact-info h2 {
+                font-size: 1.5rem;
+            }
+
+            .category-grid,
+            .notices-grid,
+            .roles-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .about-card-main {
+                padding: 28px 22px;
+            }
+
+            .stat-badge {
+                margin-left: 12px;
+                padding: 14px 16px;
+                gap: 10px;
+            }
+
+            .contact-form {
+                padding: 20px 16px;
+            }
+
+            .info-item {
+                overflow-wrap: anywhere;
+            }
+
+            .footer-flex {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
 </head>
 <body>
 
