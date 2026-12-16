@@ -1,0 +1,1 @@
+<?php echo "CNBS is working!"; ?>
