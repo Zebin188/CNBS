@@ -47,7 +47,7 @@ $notices = [
             --border: #e6ddd0;
         }
 
-        html,
+ html,
         body {
             overflow-x: hidden;
             max-width: 100%;
@@ -368,7 +368,7 @@ $notices = [
                 <a href="#home">Home</a>
                 <a href="#categories">Categories</a>
                 <a href="#about">About</a>
-                <a href="#notices">Notices</a>
+                <a href="notices.php">Notices</a>
                 <a href="#roles">Team & Roles</a>
                 <a href="#contact">Contact</a>
             </nav>
@@ -387,7 +387,7 @@ $notices = [
                 <h1>Stay Connected With Every Community Update</h1>
                 <p>Real-time announcements, maintenance alerts, local events, and resident discussions—organized in one transparent digital notice board.</p>
                 <div class="hero-buttons">
-                    <a href="#notices" class="btn btn-green">Browse Latest Notices</a>
+                    <a href="notices.php" class="btn btn-green">Browse Latest Notices</a>
                     <a href="login.php" class="btn btn-white">Post an Announcement</a>
                 </div>
             </div>
@@ -429,7 +429,7 @@ $notices = [
         </div>
     </section>
 
-    <!-- Two-Column About Section with Green Stat Badge -->
+        <!-- Two-Column About Section with Green Stat Badge -->
     <section id="about" class="about-section">
         <div class="container about-grid">
             <div class="about-visual">
@@ -543,7 +543,7 @@ $notices = [
             <p>&copy; <?php echo date('Y'); ?> Community Notice Board System (CNBS). All rights reserved.</p>
             <div class="footer-links">
                 <a href="#home">Top</a>
-                <a href="#notices">Notices</a>
+                <a href="notices.php">Notices</a>
                 <a href="login.php">Admin Portal</a>
             </div>
         </div>
