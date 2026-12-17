@@ -59,6 +59,14 @@ $notices = [
         'summary' => 'Residents are invited to participate in friendly sports activities at the community recreation area.'
     ]
 ];
+// Read and validate the category passed from the homepage.
+// Only categories in this list can be selected through the URL.
+$allowedCategories = ['General', 'Maintenance', 'Community Event', 'Security', 'Lost & Found'];
+$selectedCategory = trim($_GET['category'] ?? '');
+
+if (!in_array($selectedCategory, $allowedCategories, true)) {
+    $selectedCategory = '';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -383,10 +391,11 @@ $notices = [
 
                     <select id="categoryFilter">
                         <option value="">All Categories</option>
-                        <option value="Maintenance">Maintenance</option>
-                        <option value="Community Event">Community Event</option>
-                        <option value="Security">Security</option>
-                        <option value="General">General</option>
+                        <option value="General" <?php echo $selectedCategory === 'General' ? 'selected' : ''; ?>>General</option>
+                        <option value="Maintenance" <?php echo $selectedCategory === 'Maintenance' ? 'selected' : ''; ?>>Maintenance</option>
+                        <option value="Community Event" <?php echo $selectedCategory === 'Community Event' ? 'selected' : ''; ?>>Community Event</option>
+                        <option value="Security" <?php echo $selectedCategory === 'Security' ? 'selected' : ''; ?>>Security</option>
+                        <option value="Lost &amp; Found" <?php echo $selectedCategory === 'Lost & Found' ? 'selected' : ''; ?>>Lost &amp; Found</option>
                     </select>
 
                     <select id="priorityFilter">
@@ -521,6 +530,9 @@ $notices = [
         searchInput.addEventListener("input", filterNotices);
         categoryFilter.addEventListener("change", filterNotices);
         priorityFilter.addEventListener("change", filterNotices);
+
+        // Apply a category passed from the homepage as soon as the page loads.
+        filterNotices();
     </script>
 
 </body>

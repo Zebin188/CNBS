@@ -2,6 +2,7 @@
 // Placeholder notices for frontend preview (will be replaced by MySQL query later)
 $notices = [
     [
+        'id' => 1,
         'category' => 'Maintenance',
         'date' => '17 Dec 2026',
         'title' => 'Water Supply Interruption Notice',
@@ -10,6 +11,7 @@ $notices = [
         'priority' => 'Urgent'
     ],
     [
+        'id' => 2,
         'category' => 'Community Event',
         'date' => '20 Dec 2026',
         'title' => 'Year-End Neighborhood Gotong-Royong',
@@ -18,6 +20,7 @@ $notices = [
         'priority' => 'Normal'
     ],
     [
+        'id' => 3,
         'category' => 'Security Alert',
         'date' => '16 Dec 2026',
         'title' => 'New Visitor QR Pass System',
@@ -142,6 +145,9 @@ $notices = [
         }
 
         .cat-card {
+            display: block;
+            color: inherit;
+            text-decoration: none;
             background-color: var(--white);
             border-color: var(--border);
         }
@@ -400,31 +406,31 @@ $notices = [
             <p class="section-eyebrow center">Quick Navigation</p>
             <h2 class="section-title center">What Types of Notices We Share</h2>
             <div class="category-grid">
-                <div class="cat-card">
+                <a href="notices.php?category=General" class="cat-card">
                     <div class="cat-icon">📢</div>
                     <h3>General</h3>
                     <p>Daily circulars and management memos</p>
-                </div>
-                <div class="cat-card">
+                </a>
+                <a href="notices.php?category=Maintenance" class="cat-card">
                     <div class="cat-icon">🛠️</div>
                     <h3>Maintenance</h3>
                     <p>Utilities, lift repairs, and facility schedules</p>
-                </div>
-                <div class="cat-card">
+                </a>
+                <a href="notices.php?category=Community%20Event" class="cat-card">
                     <div class="cat-icon">🎉</div>
                     <h3>Events</h3>
                     <p>Gatherings, workshops, and town halls</p>
-                </div>
-                <div class="cat-card">
+                </a>
+                <a href="notices.php?category=Security" class="cat-card">
                     <div class="cat-icon">🛡️</div>
                     <h3>Security</h3>
                     <p>Safety advisories and visitor guidelines</p>
-                </div>
-                <div class="cat-card">
+                </a>
+                <a href="notices.php?category=Lost%20%26%20Found" class="cat-card">
                     <div class="cat-icon">🔍</div>
                     <h3>Lost & Found</h3>
                     <p>Report misplaced items around the area</p>
-                </div>
+                </a>
             </div>
         </div>
     </section>
@@ -465,16 +471,20 @@ $notices = [
                     <h2>Latest Community Notices</h2>
                 </div>
                 <div class="filter-pills">
-                    <button class="pill active">All</button>
-                    <button class="pill">Urgent</button>
-                    <button class="pill">Maintenance</button>
-                    <button class="pill">Events</button>
+                    <button type="button" class="pill active" data-filter="all">All</button>
+                    <button type="button" class="pill" data-filter="Urgent">Urgent</button>
+                    <button type="button" class="pill" data-filter="Maintenance">Maintenance</button>
+                    <button type="button" class="pill" data-filter="Community Event">Events</button>
                 </div>
             </div>
 
             <div class="notices-grid">
                 <?php foreach ($notices as $notice): ?>
-                    <article class="notice-card">
+                    <article
+                        class="notice-card"
+                        data-category="<?php echo htmlspecialchars($notice['category']); ?>"
+                        data-priority="<?php echo htmlspecialchars($notice['priority']); ?>"
+                    >
                         <div class="notice-banner">
                             <span class="notice-cat"><?php echo htmlspecialchars($notice['category']); ?></span>
                             <span class="notice-priority"><?php echo htmlspecialchars($notice['priority']); ?></span>
@@ -483,7 +493,7 @@ $notices = [
                             <span class="notice-date"><?php echo htmlspecialchars($notice['date']); ?> • By <?php echo htmlspecialchars($notice['author']); ?></span>
                             <h3><?php echo htmlspecialchars($notice['title']); ?></h3>
                             <p><?php echo htmlspecialchars($notice['summary']); ?></p>
-                            <a href="notice-details.php" class="read-more">Read Full Notice →</a>
+                            <a href="notice-details.php?id=<?php echo (int) $notice['id']; ?>" class="read-more">Read Full Notice →</a>
                         </div>
                     </article>
                 <?php endforeach; ?>
@@ -548,6 +558,38 @@ $notices = [
             </div>
         </div>
     </footer>
+
+
+    <script>
+        // Filter the latest notice cards on the homepage.
+        const homeFilterButtons = document.querySelectorAll(".filter-pills .pill");
+        const homeNoticeCards = document.querySelectorAll("#notices .notice-card");
+
+        homeFilterButtons.forEach(button => {
+            button.addEventListener("click", () => {
+                const selectedFilter = button.dataset.filter;
+
+                homeFilterButtons.forEach(item => item.classList.remove("active"));
+                button.classList.add("active");
+
+                homeNoticeCards.forEach(card => {
+                    const category = card.dataset.category;
+                    const priority = card.dataset.priority;
+
+                    let shouldShow = selectedFilter === "all";
+
+                    if (selectedFilter === "Urgent") {
+                        shouldShow = priority === "Urgent";
+                    } else if (selectedFilter === "Maintenance" ||
+                               selectedFilter === "Community Event") {
+                        shouldShow = category === selectedFilter;
+                    }
+
+                    card.style.display = shouldShow ? "" : "none";
+                });
+            });
+        });
+    </script>
 
 </body>
 </html>
