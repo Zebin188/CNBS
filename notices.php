@@ -483,57 +483,61 @@ if (!in_array($selectedCategory, $allowedCategories, true)) {
         Community Notice Board System (CNBS). All rights reserved.
     </footer>
 
-    <!-- Search and Filter Functionality -->
-    <script>
-        const searchInput = document.getElementById("searchInput");
-        const categoryFilter = document.getElementById("categoryFilter");
-        const priorityFilter = document.getElementById("priorityFilter");
+   <!-- AJAX Search and Filter Functionality -->
+<script>
+    const searchInput = document.getElementById("searchInput");
+    const categoryFilter = document.getElementById("categoryFilter");
+    const priorityFilter = document.getElementById("priorityFilter");
 
-        const noticeCards = document.querySelectorAll(".notice-card");
-        const resultCount = document.getElementById("resultCount");
-        const noResults = document.getElementById("noResults");
+    const firstCard = document.querySelector(".notice-card");
+    const noticesContainer = firstCard ? firstCard.parentElement : null;
 
-        function filterNotices() {
-            const searchText = searchInput.value.toLowerCase();
-            const selectedCategory = categoryFilter.value;
-            const selectedPriority = priorityFilter.value;
+    const resultCount = document.getElementById("resultCount");
+    const noResults = document.getElementById("noResults");
 
-            let visibleCount = 0;
+    async function filterNotices() {
+        const searchText = encodeURIComponent(searchInput.value.trim());
+        const selectedCategory = encodeURIComponent(categoryFilter.value);
+        const selectedPriority = encodeURIComponent(priorityFilter.value);
 
-            noticeCards.forEach(card => {
-                const cardText = card.textContent.toLowerCase();
-                const cardCategory = card.dataset.category;
-                const cardPriority = card.dataset.priority;
+        try {
+            const response = await fetch(`api/notices.php?search=${searchText}&category=${selectedCategory}&priority=${selectedPriority}`);
+            const result = await response.json();
 
-                const matchesSearch = cardText.includes(searchText);
-                const matchesCategory =
-                    selectedCategory === "" ||
-                    cardCategory === selectedCategory;
+            if (result.status === "success" && noticesContainer) {
+                const notices = result.data;
+                if (resultCount) resultCount.textContent = notices.length + " notices found";
 
-                const matchesPriority =
-                    selectedPriority === "" ||
-                    cardPriority === selectedPriority;
-
-                if (matchesSearch && matchesCategory && matchesPriority) {
-                    card.style.display = "block";
-                    visibleCount++;
+                if (notices.length === 0) {
+                    noticesContainer.innerHTML = "";
+                    if (noResults) noResults.style.display = "block";
                 } else {
-                    card.style.display = "none";
+                    if (noResults) noResults.style.display = "none";
+                    noticesContainer.innerHTML = notices.map(notice => `
+                        <div class="notice-card">
+                            <div class="card-header">
+                                <span class="category">${notice.category_name || 'General'}</span>
+                                <span class="priority">${notice.priority}</span>
+                            </div>
+                            <h3><a href="notice-details.php?id=${notice.notice_id}">${notice.title}</a></h3>
+                            <p>${notice.content.substring(0, 120)}...</p>
+                            <small>By ${notice.author_name || 'Admin'} • ${notice.views} views</small>
+                        </div>
+                    `).join("");
                 }
-            });
-
-            resultCount.textContent = visibleCount + " notices found";
-            noResults.style.display =
-                visibleCount === 0 ? "block" : "none";
+            }
+        } catch (error) {
+            console.error("AJAX Error:", error);
         }
+    }
 
-        searchInput.addEventListener("input", filterNotices);
-        categoryFilter.addEventListener("change", filterNotices);
-        priorityFilter.addEventListener("change", filterNotices);
+    searchInput.addEventListener("input", filterNotices);
+    categoryFilter.addEventListener("change", filterNotices);
+    priorityFilter.addEventListener("change", filterNotices);
 
-        // Apply a category passed from the homepage as soon as the page loads.
-        filterNotices();
-    </script>
+    filterNotices();
+</script>
+ 
 
 </body>
 </html>
