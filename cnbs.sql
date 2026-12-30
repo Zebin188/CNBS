@@ -1,14 +1,15 @@
 
 -- ============================================================
 -- CNBS - COMMUNITY NOTICE BOARD SYSTEM
--- IMPROVED DATABASE VERSION
+-- FINAL IMPROVED DATABASE SCHEMA
 -- Database: cnbs
--- MariaDB 10.11+
+-- Compatible with MariaDB 10.11+
+-- Character Set: utf8mb4
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS cnbs
 CHARACTER SET utf8mb4
-COLLATE utf8mb4_general_ci;
+COLLATE utf8mb4_unicode_ci;
 
 USE cnbs;
 
@@ -20,59 +21,59 @@ SET time_zone = '+00:00';
 -- ============================================================
 
 CREATE TABLE users (
-    user_id INT(11) NOT NULL AUTO_INCREMENT,
+    user_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     username VARCHAR(50) NOT NULL,
     email VARCHAR(100) NOT NULL,
     password VARCHAR(255) NOT NULL,
     first_name VARCHAR(100) DEFAULT NULL,
     last_name VARCHAR(100) DEFAULT NULL,
     phone VARCHAR(20) DEFAULT NULL,
-    role VARCHAR(20) DEFAULT 'user',
-    status VARCHAR(20) DEFAULT 'active',
-    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+    role VARCHAR(20) NOT NULL DEFAULT 'user',
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (user_id),
     UNIQUE KEY unique_username (username),
     UNIQUE KEY unique_email (email),
     KEY idx_user_role (role),
     KEY idx_user_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_general_ci;
-
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- 2. CATEGORIES TABLE
 -- ============================================================
 
 CREATE TABLE categories (
-    category_id INT(11) NOT NULL AUTO_INCREMENT,
+    category_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     name VARCHAR(100) NOT NULL,
     description TEXT DEFAULT NULL,
     color_code VARCHAR(7) DEFAULT NULL,
 
     PRIMARY KEY (category_id),
     UNIQUE KEY unique_category_name (name)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_general_ci;
-
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- 3. NOTICES TABLE
 -- ============================================================
 
 CREATE TABLE notices (
-    notice_id INT(11) NOT NULL AUTO_INCREMENT,
+    notice_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     title VARCHAR(255) NOT NULL,
     content TEXT NOT NULL,
     summary VARCHAR(500) DEFAULT NULL,
-    category_id INT(11) DEFAULT NULL,
-    priority VARCHAR(20) DEFAULT 'medium',
-    user_id INT(11) DEFAULT NULL,
+    category_id INT UNSIGNED DEFAULT NULL,
+    priority VARCHAR(20) NOT NULL DEFAULT 'medium',
+    user_id INT UNSIGNED DEFAULT NULL,
     location VARCHAR(255) DEFAULT NULL,
     event_date DATETIME DEFAULT NULL,
     expiry_date DATETIME DEFAULT NULL,
-    views INT(11) DEFAULT 0,
-    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+    views INT UNSIGNED NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (notice_id),
     KEY idx_notice_category (category_id),
@@ -89,20 +90,20 @@ CREATE TABLE notices (
     CONSTRAINT fk_notices_user
         FOREIGN KEY (user_id)
         REFERENCES users(user_id)
-        ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_general_ci;
-
+        ON DELETE SET NULL
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- 4. BOOKMARKS TABLE
 -- ============================================================
 
 CREATE TABLE bookmarks (
-    bookmark_id INT(11) NOT NULL AUTO_INCREMENT,
-    user_id INT(11) NOT NULL,
-    notice_id INT(11) NOT NULL,
-    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+    bookmark_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id INT UNSIGNED NOT NULL,
+    notice_id INT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (bookmark_id),
     UNIQUE KEY unique_user_notice (user_id, notice_id),
@@ -117,21 +118,21 @@ CREATE TABLE bookmarks (
         FOREIGN KEY (notice_id)
         REFERENCES notices(notice_id)
         ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_general_ci;
-
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- 5. COMMENTS TABLE
 -- ============================================================
 
 CREATE TABLE comments (
-    comment_id INT(11) NOT NULL AUTO_INCREMENT,
-    notice_id INT(11) NOT NULL,
-    user_id INT(11) NOT NULL,
+    comment_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    notice_id INT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED NOT NULL,
     content TEXT NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'pending',
-    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (comment_id),
     KEY idx_comment_notice (notice_id),
@@ -147,20 +148,20 @@ CREATE TABLE comments (
         FOREIGN KEY (user_id)
         REFERENCES users(user_id)
         ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_general_ci;
-
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- 6. NOTIFICATIONS TABLE
 -- ============================================================
 
 CREATE TABLE notifications (
-    notification_id INT(11) NOT NULL AUTO_INCREMENT,
-    user_id INT(11) NOT NULL,
+    notification_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id INT UNSIGNED NOT NULL,
     message VARCHAR(255) NOT NULL,
-    is_read TINYINT(1) DEFAULT 0,
-    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (notification_id),
     KEY idx_notification_user (user_id),
@@ -170,20 +171,20 @@ CREATE TABLE notifications (
         FOREIGN KEY (user_id)
         REFERENCES users(user_id)
         ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_general_ci;
-
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- 7. ATTACHMENTS TABLE
 -- ============================================================
 
 CREATE TABLE attachments (
-    attachment_id INT(11) NOT NULL AUTO_INCREMENT,
-    notice_id INT(11) NOT NULL,
+    attachment_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    notice_id INT UNSIGNED NOT NULL,
     filename VARCHAR(255) NOT NULL,
     filepath VARCHAR(500) NOT NULL,
-    uploaded_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+    uploaded_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (attachment_id),
     KEY idx_attachment_notice (notice_id),
@@ -192,21 +193,21 @@ CREATE TABLE attachments (
         FOREIGN KEY (notice_id)
         REFERENCES notices(notice_id)
         ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_general_ci;
-
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- 8. AUDIT LOGS TABLE
 -- ============================================================
 
 CREATE TABLE audit_logs (
-    log_id INT(11) NOT NULL AUTO_INCREMENT,
-    user_id INT(11) DEFAULT NULL,
+    log_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id INT UNSIGNED DEFAULT NULL,
     action VARCHAR(100) NOT NULL,
     details TEXT DEFAULT NULL,
     ip_address VARCHAR(45) DEFAULT NULL,
-    timestamp TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+    timestamp TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (log_id),
     KEY idx_audit_user (user_id),
@@ -216,38 +217,38 @@ CREATE TABLE audit_logs (
         FOREIGN KEY (user_id)
         REFERENCES users(user_id)
         ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_general_ci;
-
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- 9. SETTINGS TABLE
 -- ============================================================
 
 CREATE TABLE settings (
-    setting_id INT(11) NOT NULL AUTO_INCREMENT,
+    setting_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     setting_name VARCHAR(100) NOT NULL,
     setting_value TEXT DEFAULT NULL,
     description VARCHAR(255) DEFAULT NULL,
 
     PRIMARY KEY (setting_id),
     UNIQUE KEY unique_setting_name (setting_name)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_general_ci;
-
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- 10. USER NOTICE VIEWS TABLE
 -- ============================================================
 
 CREATE TABLE user_notice_views (
-    view_id INT(11) NOT NULL AUTO_INCREMENT,
-    user_id INT(11) NOT NULL,
-    notice_id INT(11) NOT NULL,
-    viewed_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+    view_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id INT UNSIGNED NOT NULL,
+    notice_id INT UNSIGNED NOT NULL,
+    viewed_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (view_id),
-    KEY idx_view_user (user_id),
+    UNIQUE KEY unique_user_notice_view (user_id, notice_id),
     KEY idx_view_notice (notice_id),
 
     CONSTRAINT fk_views_user
@@ -259,9 +260,9 @@ CREATE TABLE user_notice_views (
         FOREIGN KEY (notice_id)
         REFERENCES notices(notice_id)
         ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_general_ci;
-
+) ENGINE=InnoDB
+DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- SAMPLE DATA
@@ -284,7 +285,6 @@ VALUES
  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
  'Siti', 'Lecturer', NULL, 'moderator', 'active', '2026-12-21 05:11:09');
 
-
 -- CATEGORIES
 
 INSERT INTO categories
@@ -297,7 +297,6 @@ VALUES
 (5, 'Community Event', 'Community activities and events', '#16A34A'),
 (6, 'Security', 'Security-related announcements', '#DC2626'),
 (7, 'Lost & Found', 'Lost and found announcements', '#2563EB');
-
 
 -- NOTICES
 
@@ -322,7 +321,6 @@ VALUES
  3, 'high', 1, 'Block B', NULL,
  '2026-12-22 23:59:59', 18, '2026-12-21 05:11:09');
 
-
 -- BOOKMARKS
 
 INSERT INTO bookmarks
@@ -330,18 +328,13 @@ INSERT INTO bookmarks
 VALUES
 (1, 2, 1, '2026-12-21 05:11:09');
 
-
 -- COMMENTS
-
--- Existing sample comments are approved.
--- New comments default to pending.
 
 INSERT INTO comments
 (comment_id, notice_id, user_id, content, status, created_at)
 VALUES
 (1, 1, 2, 'Thank you for the update!', 'approved', '2026-12-21 05:11:09'),
 (2, 2, 2, 'Do we need to register before attending?', 'approved', '2026-12-21 05:11:09');
-
 
 -- NOTIFICATIONS
 
@@ -354,7 +347,6 @@ VALUES
 (2, 3, 'ali_student commented on your notice: Annual Tech Talk 2026',
  1, '2026-12-21 05:11:09');
 
-
 -- ATTACHMENTS
 
 INSERT INTO attachments
@@ -365,7 +357,6 @@ VALUES
 
 (2, 2, 'tech_talk_poster.jpg',
  'uploads/tech_talk_poster.jpg', '2026-12-21 05:11:09');
-
 
 -- AUDIT LOGS
 
@@ -378,15 +369,13 @@ VALUES
 (2, 3, 'ADD_NOTICE', 'Created notice ID 2: Annual Tech Talk 2026',
  '127.0.0.1', '2026-12-21 05:11:09');
 
-
 -- SETTINGS
 
 INSERT INTO settings
 (setting_id, setting_name, setting_value, description)
 VALUES
 (1, 'site_name', 'Campus Notice Board', 'Title shown on the main page'),
-(2, 'max_file_size', '5MB', 'Maximum upload size for notice attachments');
-
+(2, 'max_file_size', '5MB', 'Maximum file size for notice attachments');
 
 -- USER NOTICE VIEWS
 
@@ -395,7 +384,6 @@ INSERT INTO user_notice_views
 VALUES
 (1, 2, 1, '2026-12-21 05:11:09'),
 (2, 2, 2, '2026-12-21 05:11:09');
-
 
 -- ============================================================
 -- AUTO INCREMENT VALUES
