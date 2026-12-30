@@ -4,26 +4,33 @@ declare(strict_types=1);
 
 /**
  * CNBS - Notice Management Functions
- * Uses MySQLi connection ($conn) from includes/database.php.
- *
- * Compatible with the cnbs database schema.
+ * Uses MySQLi connection ($conn).
+ * Uses log_audit() from the root auth.php.
  */
 
+require_once __DIR__ . '/../auth.php';
+
 /**
- * Validate expiry date.
- * Accepts YYYY-MM-DD or a valid MySQL datetime.
+ * Normalize and validate an optional expiry date.
+ * An empty value means the notice does not expire.
  */
-function isValidNoticeExpiry(string $expiryDate): bool
+function normalizeNoticeExpiry(?string $expiryDate): ?string
 {
-    if (trim($expiryDate) === '') {
-        return false;
+    $expiryDate = trim((string) $expiryDate);
+
+    if ($expiryDate === '') {
+        return null;
     }
 
     try {
         $date = new DateTimeImmutable($expiryDate);
-        $today = new DateTimeImmutable('today');
+        $now = new DateTimeImmutable('now');
 
-        return $date > $today;
+        if ($date <= $now) {
+            return false;
+        }
+
+        return $date->format('Y-m-d H:i:s');
     } catch (Exception $e) {
         return false;
     }
@@ -39,39 +46,31 @@ function createNotice(
     int $categoryId,
     string $priority,
     int $userId,
-    string $expiryDate
+    ?string $expiryDate
 ): array {
     $title = trim($title);
     $content = trim($content);
     $priority = strtolower(trim($priority));
-
-    $validPriorities = ['high', 'medium', 'low'];
+    $expiry = normalizeNoticeExpiry($expiryDate);
 
     if (
         $title === '' ||
         $content === '' ||
         $categoryId <= 0 ||
         $userId <= 0 ||
-        !in_array($priority, $validPriorities, true)
+        !in_array($priority, ['high', 'medium', 'low'], true) ||
+        $expiry === false
     ) {
         return [
             'status' => false,
-            'message' => 'Invalid notice information.'
-        ];
-    }
-
-    if (!isValidNoticeExpiry($expiryDate)) {
-        return [
-            'status' => false,
-            'message' => 'Expiry date must be in the future.'
+            'message' => 'Invalid notice information or expiry date.'
         ];
     }
 
     try {
         $sql = "INSERT INTO notices
-                (title, content, category_id, priority, user_id,
-                 expiry_date, views, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, 0, NOW())";
+                (title, content, category_id, priority, user_id, expiry_date)
+                VALUES (?, ?, ?, ?, ?, ?)";
 
         $stmt = $conn->prepare($sql);
         $stmt->bind_param(
@@ -81,13 +80,13 @@ function createNotice(
             $categoryId,
             $priority,
             $userId,
-            $expiryDate
+            $expiry
         );
 
         $stmt->execute();
-        $newId = $conn->insert_id;
+        $newId = (int) $conn->insert_id;
 
-        logAudit(
+        log_audit(
             $conn,
             $userId,
             'CREATE_NOTICE',
@@ -111,7 +110,8 @@ function createNotice(
 }
 
 /**
- * READ: Fetch active notices.
+ * READ: Fetch notices that have not expired.
+ * NULL expiry dates mean the notice does not expire.
  */
 function getActiveNotices(mysqli $conn, ?int $categoryId = null): array
 {
@@ -119,13 +119,16 @@ function getActiveNotices(mysqli $conn, ?int $categoryId = null): array
                 n.*,
                 COALESCE(c.name, 'General') AS category_name,
                 c.color_code,
-                u.username AS author_name
+                COALESCE(u.username, 'Unknown user') AS author_name
             FROM notices n
             LEFT JOIN categories c
                 ON n.category_id = c.category_id
-            JOIN users u
+            LEFT JOIN users u
                 ON n.user_id = u.user_id
-            WHERE n.expiry_date >= CURDATE()";
+            WHERE (
+                n.expiry_date IS NULL
+                OR n.expiry_date >= NOW()
+            )";
 
     if ($categoryId !== null) {
         $sql .= " AND n.category_id = ?";
@@ -148,7 +151,7 @@ function getActiveNotices(mysqli $conn, ?int $categoryId = null): array
 }
 
 /**
- * READ SINGLE: Fetch one notice.
+ * READ SINGLE: Fetch one notice by ID.
  */
 function getNoticeById(mysqli $conn, int $noticeId): ?array
 {
@@ -160,11 +163,11 @@ function getNoticeById(mysqli $conn, int $noticeId): ?array
                 n.*,
                 COALESCE(c.name, 'General') AS category_name,
                 c.color_code,
-                u.username AS author_name
+                COALESCE(u.username, 'Unknown user') AS author_name
             FROM notices n
             LEFT JOIN categories c
                 ON n.category_id = c.category_id
-            JOIN users u
+            LEFT JOIN users u
                 ON n.user_id = u.user_id
             WHERE n.notice_id = ?";
 
@@ -188,7 +191,7 @@ function updateNotice(
     string $content,
     int $categoryId,
     string $priority,
-    string $expiryDate,
+    ?string $expiryDate,
     int $currentUserId,
     string $currentUserRole
 ): array {
@@ -196,8 +199,7 @@ function updateNotice(
     $content = trim($content);
     $priority = strtolower(trim($priority));
     $currentUserRole = strtolower(trim($currentUserRole));
-
-    $validPriorities = ['high', 'medium', 'low'];
+    $expiry = normalizeNoticeExpiry($expiryDate);
 
     if (
         $noticeId <= 0 ||
@@ -205,18 +207,12 @@ function updateNotice(
         $categoryId <= 0 ||
         $title === '' ||
         $content === '' ||
-        !in_array($priority, $validPriorities, true)
+        !in_array($priority, ['high', 'medium', 'low'], true) ||
+        $expiry === false
     ) {
         return [
             'status' => false,
-            'message' => 'Invalid notice information.'
-        ];
-    }
-
-    if (!isValidNoticeExpiry($expiryDate)) {
-        return [
-            'status' => false,
-            'message' => 'Expiry date must be in the future.'
+            'message' => 'Invalid notice information or expiry date.'
         ];
     }
 
@@ -238,11 +234,12 @@ function updateNotice(
             ];
         }
 
-        // MySQLi returns database IDs as strings.
-        $ownerId = (int) $notice['user_id'];
+        $ownerId = $notice['user_id'] !== null
+            ? (int) $notice['user_id']
+            : 0;
 
         $isAuthorized =
-            $ownerId === $currentUserId ||
+            ($ownerId > 0 && $ownerId === $currentUserId) ||
             in_array($currentUserRole, ['admin', 'moderator'], true);
 
         if (!$isAuthorized) {
@@ -267,13 +264,13 @@ function updateNotice(
             $content,
             $categoryId,
             $priority,
-            $expiryDate,
+            $expiry,
             $noticeId
         );
 
         $stmt->execute();
 
-        logAudit(
+        log_audit(
             $conn,
             $currentUserId,
             'UPDATE_NOTICE',
@@ -330,11 +327,14 @@ function deleteNotice(
             ];
         }
 
-        $ownerId = (int) $notice['user_id'];
+        $ownerId = $notice['user_id'] !== null
+            ? (int) $notice['user_id']
+            : 0;
+
         $currentUserRole = strtolower(trim($currentUserRole));
 
         $isAuthorized =
-            $ownerId === $currentUserId ||
+            ($ownerId > 0 && $ownerId === $currentUserId) ||
             in_array($currentUserRole, ['admin', 'moderator'], true);
 
         if (!$isAuthorized) {
@@ -349,7 +349,7 @@ function deleteNotice(
         $stmt->bind_param("i", $noticeId);
         $stmt->execute();
 
-        logAudit(
+        log_audit(
             $conn,
             $currentUserId,
             'DELETE_NOTICE',
@@ -433,9 +433,9 @@ function toggleBookmark(
             ];
         }
 
-        $insSql = "INSERT INTO bookmarks
-                   (user_id, notice_id, created_at)
-                   VALUES (?, ?, NOW())";
+        // The database unique constraint prevents duplicate bookmarks.
+        $insSql = "INSERT INTO bookmarks (user_id, notice_id)
+                   VALUES (?, ?)";
 
         $insStmt = $conn->prepare($insSql);
         $insStmt->bind_param("ii", $userId, $noticeId);
@@ -450,7 +450,11 @@ function toggleBookmark(
         ];
 
     } catch (mysqli_sql_exception $e) {
-        $conn->rollback();
+        try {
+            $conn->rollback();
+        } catch (Throwable $rollbackError) {
+            error_log('CNBS bookmark rollback error: ' . $rollbackError->getMessage());
+        }
 
         error_log('CNBS toggleBookmark error: ' . $e->getMessage());
 
@@ -474,53 +478,21 @@ function getUserBookmarks(mysqli $conn, int $userId): array
                 n.*,
                 COALESCE(c.name, 'General') AS category_name,
                 c.color_code,
-                b.created_at AS bookmarked_at
+                COALESCE(u.username, 'Unknown user') AS author_name,
+                b.bookmark_id
             FROM bookmarks b
             JOIN notices n
                 ON b.notice_id = n.notice_id
             LEFT JOIN categories c
                 ON n.category_id = c.category_id
+            LEFT JOIN users u
+                ON n.user_id = u.user_id
             WHERE b.user_id = ?
-            ORDER BY b.created_at DESC";
+            ORDER BY b.bookmark_id DESC";
 
     $stmt = $conn->prepare($sql);
     $stmt->bind_param("i", $userId);
     $stmt->execute();
 
     return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-}
-
-/**
- * AUDIT LOG: Record an action.
- *
- * Audit failure is logged but does not interrupt
- * the main notice-management operation.
- */
-function logAudit(
-    mysqli $conn,
-    int $userId,
-    string $action,
-    string $details
-): void {
-    try {
-        $ipAddress = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-
-        $sql = "INSERT INTO audit_logs
-                (user_id, action, details, ip_address, timestamp)
-                VALUES (?, ?, ?, ?, NOW())";
-
-        $stmt = $conn->prepare($sql);
-        $stmt->bind_param(
-            "isss",
-            $userId,
-            $action,
-            $details,
-            $ipAddress
-        );
-
-        $stmt->execute();
-
-    } catch (Throwable $e) {
-        error_log('CNBS audit log error: ' . $e->getMessage());
-    }
 }
