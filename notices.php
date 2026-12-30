@@ -1,4 +1,3 @@
-
 <?php
 declare(strict_types=1);
 
@@ -496,7 +495,7 @@ function displayNotices(notices) {
         const dateLabel = createElement(
             "span",
             "notice-date",
-            date ? date + " • By " + author : "By " + author
+            date ? date + " ΓÇó By " + author : "By " + author
         );
 
         const heading = createElement("h3", "", title);
@@ -512,7 +511,7 @@ function displayNotices(notices) {
         const readMore = createElement(
             "a",
             "read-more",
-            "Read Full Notice →"
+            "Read Full Notice ΓåÆ"
         );
 
         readMore.href = "notice-details.php?id=" + encodeURIComponent(noticeId);
