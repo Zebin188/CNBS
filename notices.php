@@ -1,71 +1,34 @@
 
 <?php
-// Sample notices for frontend preview.
-// These will later be retrieved from the MySQL database.
+declare(strict_types=1);
 
-$notices = [
-    [
-        'id' => 1,
-        'category' => 'Maintenance',
-        'priority' => 'Urgent',
-        'date' => '17 December 2026',
-        'title' => 'Water Supply Interruption Notice',
-        'author' => 'Facility Management',
-        'summary' => 'Scheduled tank cleaning for Block A and Block B this Saturday from 9:00 AM to 2:00 PM. Please store sufficient water in advance.'
-    ],
-    [
-        'id' => 2,
-        'category' => 'Community Event',
-        'priority' => 'Normal',
-        'date' => '20 December 2026',
-        'title' => 'Year-End Neighborhood Gotong-Royong',
-        'author' => 'Residents Committee',
-        'summary' => 'Join fellow residents at the Community Hall courtyard this Sunday at 8:00 AM for our clean-up drive and light refreshments.'
-    ],
-    [
-        'id' => 3,
-        'category' => 'Security',
-        'priority' => 'Important',
-        'date' => '16 December 2026',
-        'title' => 'New Visitor QR Pass System',
-        'author' => 'Security Office',
-        'summary' => 'All overnight guests must register via the guardhouse QR portal starting next week to improve gate entry speed and safety.'
-    ],
-    [
-        'id' => 4,
-        'category' => 'General',
-        'priority' => 'Normal',
-        'date' => '15 December 2026',
-        'title' => 'Community Office Holiday Schedule',
-        'author' => 'Community Management',
-        'summary' => 'Please take note of the revised operating hours of the community management office during the holiday season.'
-    ],
-    [
-        'id' => 5,
-        'category' => 'Maintenance',
-        'priority' => 'Important',
-        'date' => '14 December 2026',
-        'title' => 'Lift Maintenance Announcement',
-        'author' => 'Facility Management',
-        'summary' => 'Routine lift maintenance will be carried out in Block C. Residents are advised to use the alternative lift during this period.'
-    ],
-    [
-        'id' => 6,
-        'category' => 'Community Event',
-        'priority' => 'Normal',
-        'date' => '12 December 2026',
-        'title' => 'Weekend Community Sports Day',
-        'author' => 'Residents Committee',
-        'summary' => 'Residents are invited to participate in friendly sports activities at the community recreation area.'
-    ]
+/*
+ * CNBS - Community Notices
+ * Frontend page with AJAX search and filtering.
+ * Data is retrieved from api/notices.php.
+ */
+
+$allowedCategories = [
+    'General',
+    'Maintenance',
+    'Community Event',
+    'Security',
+    'Lost & Found'
 ];
-// Read and validate the category passed from the homepage.
-// Only categories in this list can be selected through the URL.
-$allowedCategories = ['General', 'Maintenance', 'Community Event', 'Security', 'Lost & Found'];
-$selectedCategory = trim($_GET['category'] ?? '');
+
+$selectedCategory = trim((string) ($_GET['category'] ?? ''));
 
 if (!in_array($selectedCategory, $allowedCategories, true)) {
     $selectedCategory = '';
+}
+
+function notice_escape($value): string
+{
+    return htmlspecialchars(
+        (string) $value,
+        ENT_QUOTES,
+        'UTF-8'
+    );
 }
 ?>
 <!DOCTYPE html>
@@ -73,6 +36,8 @@ if (!in_array($selectedCategory, $allowedCategories, true)) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="View community announcements, maintenance updates, events and security notices.">
+
     <title>All Notices | CNBS</title>
 
     <link rel="stylesheet" href="CSS/style.css">
@@ -113,6 +78,7 @@ if (!in_array($selectedCategory, $allowedCategories, true)) {
         .nav-links {
             display: flex;
             gap: 23px;
+            flex-wrap: wrap;
         }
 
         .nav-links a {
@@ -299,13 +265,25 @@ if (!in_array($selectedCategory, $allowedCategories, true)) {
             text-decoration: underline;
         }
 
-        .no-results {
-            display: none;
+        .no-results,
+        .loading-message,
+        .error-message {
             text-align: center;
             background: white;
             padding: 35px;
             border-radius: 10px;
             color: #777;
+            grid-column: 1 / -1;
+        }
+
+        .error-message {
+            color: #a13d34;
+        }
+
+        .no-results[hidden],
+        .loading-message[hidden],
+        .error-message[hidden] {
+            display: none;
         }
 
         .footer {
@@ -328,7 +306,6 @@ if (!in_array($selectedCategory, $allowedCategories, true)) {
             }
 
             .nav-links {
-                flex-wrap: wrap;
                 justify-content: center;
             }
 
@@ -350,194 +327,290 @@ if (!in_array($selectedCategory, $allowedCategories, true)) {
 
 <body>
 
-    <!-- Navigation -->
-    <header class="navbar">
-        <div class="nav-inner">
-            <a href="index.php" class="brand">CNBS</a>
+<header class="navbar">
+    <div class="nav-inner">
+        <a href="index.php" class="brand">CNBS</a>
 
-            <nav class="nav-links">
-                <a href="index.php">Home</a>
-                <a href="index.php#categories">Categories</a>
-                <a href="notices.php">Notices</a>
-                <a href="login.php">Login</a>
-            </nav>
+        <nav class="nav-links">
+            <a href="index.php">Home</a>
+            <a href="index.php#categories">Categories</a>
+            <a href="notices.php">Notices</a>
+            <a href="login.php">Login</a>
+        </nav>
+    </div>
+</header>
+
+<section class="page-header">
+    <h1>Community Notices</h1>
+    <p>
+        Stay updated with the latest announcements, community events,
+        maintenance schedules and important security alerts.
+    </p>
+</section>
+
+<main class="notices-area">
+    <div class="container">
+
+        <section class="filter-panel">
+            <h2>Find a Notice</h2>
+
+            <div class="filter-controls">
+
+                <input
+                    type="search"
+                    id="searchInput"
+                    placeholder="Search notices..."
+                    aria-label="Search notices"
+                >
+
+                <select id="categoryFilter" aria-label="Filter by category">
+                    <option value="">All Categories</option>
+
+                    <?php foreach ($allowedCategories as $category): ?>
+                        <option
+                            value="<?php echo notice_escape($category); ?>"
+                            <?php echo $selectedCategory === $category ? 'selected' : ''; ?>
+                        >
+                            <?php echo notice_escape($category); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+
+                <select id="priorityFilter" aria-label="Filter by priority">
+                    <option value="">All Priorities</option>
+                    <option value="Urgent">Urgent</option>
+                    <option value="Important">Important</option>
+                    <option value="Normal">Normal</option>
+                </select>
+
+            </div>
+        </section>
+
+        <div class="results-heading">
+            <h2>All Announcements</h2>
+            <span id="resultCount" aria-live="polite">Loading notices...</span>
         </div>
-    </header>
 
-    <!-- Page Heading -->
-    <section class="page-header">
-        <h1>Community Notices</h1>
-        <p>
-            Stay updated with the latest announcements, community events,
-            maintenance schedules and important security alerts.
-        </p>
-    </section>
+        <div
+            class="notices-grid"
+            id="noticesGrid"
+            aria-live="polite"
+        ></div>
 
-    <!-- Notices -->
-    <main class="notices-area">
-        <div class="container">
-
-            <!-- Search and Filters -->
-            <section class="filter-panel">
-                <h2>Find a Notice</h2>
-
-                <div class="filter-controls">
-
-                    <input
-                        type="text"
-                        id="searchInput"
-                        placeholder="Search notices..."
-                    >
-
-                    <select id="categoryFilter">
-                        <option value="">All Categories</option>
-                        <option value="General" <?php echo $selectedCategory === 'General' ? 'selected' : ''; ?>>General</option>
-                        <option value="Maintenance" <?php echo $selectedCategory === 'Maintenance' ? 'selected' : ''; ?>>Maintenance</option>
-                        <option value="Community Event" <?php echo $selectedCategory === 'Community Event' ? 'selected' : ''; ?>>Community Event</option>
-                        <option value="Security" <?php echo $selectedCategory === 'Security' ? 'selected' : ''; ?>>Security</option>
-                        <option value="Lost &amp; Found" <?php echo $selectedCategory === 'Lost & Found' ? 'selected' : ''; ?>>Lost &amp; Found</option>
-                    </select>
-
-                    <select id="priorityFilter">
-                        <option value="">All Priorities</option>
-                        <option value="Urgent">Urgent</option>
-                        <option value="Important">Important</option>
-                        <option value="Normal">Normal</option>
-                    </select>
-
-                </div>
-            </section>
-
-            <div class="results-heading">
-                <h2>All Announcements</h2>
-                <span id="resultCount">
-                    <?php echo count($notices); ?> notices available
-                </span>
-            </div>
-
-            <!-- Notice Cards -->
-            <div class="notices-grid" id="noticesGrid">
-
-                <?php foreach ($notices as $notice): ?>
-
-                    <article
-                        class="notice-card"
-                        data-category="<?php echo htmlspecialchars($notice['category']); ?>"
-                        data-priority="<?php echo htmlspecialchars($notice['priority']); ?>"
-                    >
-
-                        <div class="notice-banner">
-
-                            <span class="notice-category">
-                                <?php echo htmlspecialchars($notice['category']); ?>
-                            </span>
-
-                            <span class="priority <?php echo strtolower($notice['priority']); ?>">
-                                <?php echo htmlspecialchars($notice['priority']); ?>
-                            </span>
-
-                        </div>
-
-                        <div class="notice-body">
-
-                            <span class="notice-date">
-                                <?php echo htmlspecialchars($notice['date']); ?>
-                                • By
-                                <?php echo htmlspecialchars($notice['author']); ?>
-                            </span>
-
-                            <h3>
-                                <?php echo htmlspecialchars($notice['title']); ?>
-                            </h3>
-
-                            <p>
-                                <?php echo htmlspecialchars($notice['summary']); ?>
-                            </p>
-
-                            <a
-                                href="notice-details.php?id=<?php echo $notice['id']; ?>"
-                                class="read-more"
-                            >
-                                Read Full Notice →
-                            </a>
-
-                        </div>
-
-                    </article>
-
-                <?php endforeach; ?>
-
-            </div>
-
-            <div class="no-results" id="noResults">
-                <h3>No Notices Found</h3>
-                <p>Try changing your search or filter selection.</p>
-            </div>
-
+        <div class="loading-message" id="loadingMessage" hidden>
+            Loading notices...
         </div>
-    </main>
 
-    <!-- Footer -->
-    <footer class="footer">
-        &copy; <?php echo date('Y'); ?>
-        Community Notice Board System (CNBS). All rights reserved.
-    </footer>
+        <div class="no-results" id="noResults" hidden>
+            <h3>No Notices Found</h3>
+            <p>Try changing your search or filter selection.</p>
+        </div>
 
-   <!-- AJAX Search and Filter Functionality -->
+        <div class="error-message" id="errorMessage" hidden>
+            <h3>Unable to Load Notices</h3>
+            <p id="errorText">
+                Please try again later.
+            </p>
+        </div>
+
+    </div>
+</main>
+
+<footer class="footer">
+    &copy; <?php echo date('Y'); ?>
+    Community Notice Board System (CNBS). All rights reserved.
+</footer>
+
 <script>
-    const searchInput = document.getElementById("searchInput");
-    const categoryFilter = document.getElementById("categoryFilter");
-    const priorityFilter = document.getElementById("priorityFilter");
+"use strict";
 
-    const firstCard = document.querySelector(".notice-card");
-    const noticesContainer = firstCard ? firstCard.parentElement : null;
+const searchInput = document.getElementById("searchInput");
+const categoryFilter = document.getElementById("categoryFilter");
+const priorityFilter = document.getElementById("priorityFilter");
 
-    const resultCount = document.getElementById("resultCount");
-    const noResults = document.getElementById("noResults");
+const noticesGrid = document.getElementById("noticesGrid");
+const resultCount = document.getElementById("resultCount");
 
-    async function filterNotices() {
-        const searchText = encodeURIComponent(searchInput.value.trim());
-        const selectedCategory = encodeURIComponent(categoryFilter.value);
-        const selectedPriority = encodeURIComponent(priorityFilter.value);
+const loadingMessage = document.getElementById("loadingMessage");
+const noResults = document.getElementById("noResults");
+const errorMessage = document.getElementById("errorMessage");
+const errorText = document.getElementById("errorText");
 
-        try {
-            const response = await fetch(`api/notices.php?search=${searchText}&category=${selectedCategory}&priority=${selectedPriority}`);
-            const result = await response.json();
+let requestController = null;
+let debounceTimer = null;
 
-            if (result.status === "success" && noticesContainer) {
-                const notices = result.data;
-                if (resultCount) resultCount.textContent = notices.length + " notices found";
+function createElement(tag, className, text) {
+    const element = document.createElement(tag);
 
-                if (notices.length === 0) {
-                    noticesContainer.innerHTML = "";
-                    if (noResults) noResults.style.display = "block";
-                } else {
-                    if (noResults) noResults.style.display = "none";
-                    noticesContainer.innerHTML = notices.map(notice => `
-                        <div class="notice-card">
-                            <div class="card-header">
-                                <span class="category">${notice.category_name || 'General'}</span>
-                                <span class="priority">${notice.priority}</span>
-                            </div>
-                            <h3><a href="notice-details.php?id=${notice.notice_id}">${notice.title}</a></h3>
-                            <p>${notice.content.substring(0, 120)}...</p>
-                            <small>By ${notice.author_name || 'Admin'} • ${notice.views} views</small>
-                        </div>
-                    `).join("");
-                }
-            }
-        } catch (error) {
-            console.error("AJAX Error:", error);
-        }
+    if (className) {
+        element.className = className;
     }
 
-    searchInput.addEventListener("input", filterNotices);
-    categoryFilter.addEventListener("change", filterNotices);
-    priorityFilter.addEventListener("change", filterNotices);
+    if (text !== undefined && text !== null) {
+        element.textContent = String(text);
+    }
 
-    filterNotices();
+    return element;
+}
+
+function displayNotices(notices) {
+    noticesGrid.replaceChildren();
+
+    notices.forEach(notice => {
+        const noticeId = Number(notice.notice_id ?? notice.id);
+
+        if (!Number.isInteger(noticeId) || noticeId <= 0) {
+            return;
+        }
+
+        const category = notice.category_name ?? notice.category ?? "General";
+        const priority = notice.priority ?? "Normal";
+        const title = notice.title ?? "Untitled Notice";
+        const content = notice.content ?? notice.summary ?? "";
+        const author = notice.author_name ?? notice.author ?? "Community Management";
+        const date = notice.created_at ?? notice.date ?? "";
+
+        const card = createElement("article", "notice-card");
+
+        const banner = createElement("div", "notice-banner");
+
+        banner.appendChild(
+            createElement("span", "notice-category", category)
+        );
+
+        const priorityClass = String(priority).toLowerCase();
+        const priorityBadge = createElement(
+            "span",
+            "priority " + (
+                priorityClass === "urgent" || priorityClass === "important"
+                    ? priorityClass
+                    : ""
+            ),
+            priority
+        );
+
+        banner.appendChild(priorityBadge);
+
+        const body = createElement("div", "notice-body");
+
+        const dateLabel = createElement(
+            "span",
+            "notice-date",
+            date ? date + " • By " + author : "By " + author
+        );
+
+        const heading = createElement("h3", "", title);
+
+        const description = createElement(
+            "p",
+            "",
+            String(content).length > 180
+                ? String(content).substring(0, 180) + "..."
+                : content
+        );
+
+        const readMore = createElement(
+            "a",
+            "read-more",
+            "Read Full Notice →"
+        );
+
+        readMore.href = "notice-details.php?id=" + encodeURIComponent(noticeId);
+
+        body.append(dateLabel, heading, description, readMore);
+        card.append(banner, body);
+
+        noticesGrid.appendChild(card);
+    });
+
+    const displayedCount = noticesGrid.children.length;
+
+    resultCount.textContent = displayedCount + " notices found";
+    noResults.hidden = displayedCount !== 0;
+}
+
+async function filterNotices() {
+    if (requestController) {
+        requestController.abort();
+    }
+
+    requestController = new AbortController();
+
+    const params = new URLSearchParams({
+        search: searchInput.value.trim(),
+        category: categoryFilter.value,
+        priority: priorityFilter.value
+    });
+
+    loadingMessage.hidden = false;
+    noResults.hidden = true;
+    errorMessage.hidden = true;
+    resultCount.textContent = "Searching...";
+
+    try {
+        const response = await fetch(
+            "api/notices.php?" + params.toString(),
+            {
+                method: "GET",
+                headers: {
+                    "Accept": "application/json"
+                },
+                signal: requestController.signal
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Server returned HTTP " + response.status);
+        }
+
+        const result = await response.json();
+
+        if (
+            !result ||
+            result.status !== "success" ||
+            !Array.isArray(result.data)
+        ) {
+            throw new Error(
+                result?.message || "Unexpected API response."
+            );
+        }
+
+        displayNotices(result.data);
+
+    } catch (error) {
+        if (error.name === "AbortError") {
+            return;
+        }
+
+        console.error("Notice loading error:", error);
+
+        noticesGrid.replaceChildren();
+        resultCount.textContent = "Unable to load notices";
+
+        errorText.textContent =
+            "The notice service could not be reached. Please try again.";
+
+        errorMessage.hidden = false;
+        noResults.hidden = true;
+
+    } finally {
+        loadingMessage.hidden = true;
+    }
+}
+
+function scheduleSearch() {
+    clearTimeout(debounceTimer);
+
+    debounceTimer = setTimeout(filterNotices, 350);
+}
+
+searchInput.addEventListener("input", scheduleSearch);
+categoryFilter.addEventListener("change", filterNotices);
+priorityFilter.addEventListener("change", filterNotices);
+
+// Load the initial notice list.
+filterNotices();
 </script>
- 
 
 </body>
 </html>
