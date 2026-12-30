@@ -1,445 +1,417 @@
--- phpMyAdmin SQL Dump
--- version 5.2.3
--- https://www.phpmyadmin.net/
---
--- Host: 127.0.0.1
--- Generation Time: Dec 21, 2026 at 06:19 AM
--- Server version: 10.11.19-MariaDB
--- PHP Version: 8.5.13
 
-SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
-START TRANSACTION;
-SET time_zone = "+00:00";
+-- ============================================================
+-- CNBS - COMMUNITY NOTICE BOARD SYSTEM
+-- IMPROVED DATABASE VERSION
+-- Database: cnbs
+-- MariaDB 10.11+
+-- ============================================================
+
+CREATE DATABASE IF NOT EXISTS cnbs
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_general_ci;
+
+USE cnbs;
+
+SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
+SET time_zone = '+00:00';
+
+-- ============================================================
+-- 1. USERS TABLE
+-- ============================================================
+
+CREATE TABLE users (
+    user_id INT(11) NOT NULL AUTO_INCREMENT,
+    username VARCHAR(50) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    first_name VARCHAR(100) DEFAULT NULL,
+    last_name VARCHAR(100) DEFAULT NULL,
+    phone VARCHAR(20) DEFAULT NULL,
+    role VARCHAR(20) DEFAULT 'user',
+    status VARCHAR(20) DEFAULT 'active',
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+
+    PRIMARY KEY (user_id),
+    UNIQUE KEY unique_username (username),
+    UNIQUE KEY unique_email (email),
+    KEY idx_user_role (role),
+    KEY idx_user_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
 
 
-/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
-/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
-/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!40101 SET NAMES utf8mb4 */;
+-- ============================================================
+-- 2. CATEGORIES TABLE
+-- ============================================================
 
---
--- Database: `cnbs`
---
+CREATE TABLE categories (
+    category_id INT(11) NOT NULL AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL,
+    description TEXT DEFAULT NULL,
+    color_code VARCHAR(7) DEFAULT NULL,
 
--- --------------------------------------------------------
+    PRIMARY KEY (category_id),
+    UNIQUE KEY unique_category_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
 
---
--- Table structure for table `attachments`
---
 
-CREATE TABLE `attachments` (
-  `attachment_id` int(11) NOT NULL,
-  `notice_id` int(11) NOT NULL,
-  `filename` varchar(255) NOT NULL,
-  `filepath` varchar(500) NOT NULL,
-  `uploaded_at` timestamp NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+-- ============================================================
+-- 3. NOTICES TABLE
+-- ============================================================
 
---
--- Dumping data for table `attachments`
---
+CREATE TABLE notices (
+    notice_id INT(11) NOT NULL AUTO_INCREMENT,
+    title VARCHAR(255) NOT NULL,
+    content TEXT NOT NULL,
+    summary VARCHAR(500) DEFAULT NULL,
+    category_id INT(11) DEFAULT NULL,
+    priority VARCHAR(20) DEFAULT 'medium',
+    user_id INT(11) DEFAULT NULL,
+    location VARCHAR(255) DEFAULT NULL,
+    event_date DATETIME DEFAULT NULL,
+    expiry_date DATETIME DEFAULT NULL,
+    views INT(11) DEFAULT 0,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
 
-INSERT INTO `attachments` (`attachment_id`, `notice_id`, `filename`, `filepath`, `uploaded_at`) VALUES
-(1, 1, 'exam_timetable_2026.pdf', 'uploads/exam_timetable_2026.pdf', '2026-12-21 05:11:09'),
-(2, 2, 'tech_talk_poster.jpg', 'uploads/tech_talk_poster.jpg', '2026-12-21 05:11:09');
+    PRIMARY KEY (notice_id),
+    KEY idx_notice_category (category_id),
+    KEY idx_notice_user (user_id),
+    KEY idx_notice_priority (priority),
+    KEY idx_notice_expiry (expiry_date),
+    KEY idx_notice_created (created_at),
 
--- --------------------------------------------------------
+    CONSTRAINT fk_notices_category
+        FOREIGN KEY (category_id)
+        REFERENCES categories(category_id)
+        ON DELETE SET NULL,
 
---
--- Table structure for table `audit_logs`
---
+    CONSTRAINT fk_notices_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(user_id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE `audit_logs` (
-  `log_id` int(11) NOT NULL,
-  `user_id` int(11) DEFAULT NULL,
-  `action` varchar(100) NOT NULL,
-  `details` text DEFAULT NULL,
-  `ip_address` varchar(45) DEFAULT NULL,
-  `timestamp` timestamp NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data for table `audit_logs`
---
+-- ============================================================
+-- 4. BOOKMARKS TABLE
+-- ============================================================
 
-INSERT INTO `audit_logs` (`log_id`, `user_id`, `action`, `details`, `ip_address`, `timestamp`) VALUES
-(1, 1, 'ADD_NOTICE', 'Created notice ID 1: Final Exam Timetable Released', '127.0.0.1', '2026-12-21 05:11:09'),
-(2, 3, 'ADD_NOTICE', 'Created notice ID 2: Annual Tech Talk 2026', '127.0.0.1', '2026-12-21 05:11:09');
+CREATE TABLE bookmarks (
+    bookmark_id INT(11) NOT NULL AUTO_INCREMENT,
+    user_id INT(11) NOT NULL,
+    notice_id INT(11) NOT NULL,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
 
--- --------------------------------------------------------
+    PRIMARY KEY (bookmark_id),
+    UNIQUE KEY unique_user_notice (user_id, notice_id),
+    KEY idx_bookmark_notice (notice_id),
 
---
--- Table structure for table `bookmarks`
---
+    CONSTRAINT fk_bookmarks_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(user_id)
+        ON DELETE CASCADE,
 
-CREATE TABLE `bookmarks` (
-  `bookmark_id` int(11) NOT NULL,
-  `user_id` int(11) NOT NULL,
-  `notice_id` int(11) NOT NULL,
-  `created_at` timestamp NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    CONSTRAINT fk_bookmarks_notice
+        FOREIGN KEY (notice_id)
+        REFERENCES notices(notice_id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data for table `bookmarks`
---
 
-INSERT INTO `bookmarks` (`bookmark_id`, `user_id`, `notice_id`, `created_at`) VALUES
-(1, 2, 1, '2026-12-21 05:11:09');
+-- ============================================================
+-- 5. COMMENTS TABLE
+-- ============================================================
 
--- --------------------------------------------------------
+CREATE TABLE comments (
+    comment_id INT(11) NOT NULL AUTO_INCREMENT,
+    notice_id INT(11) NOT NULL,
+    user_id INT(11) NOT NULL,
+    content TEXT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
 
---
--- Table structure for table `categories`
---
+    PRIMARY KEY (comment_id),
+    KEY idx_comment_notice (notice_id),
+    KEY idx_comment_user (user_id),
+    KEY idx_comment_status (status),
 
-CREATE TABLE `categories` (
-  `category_id` int(11) NOT NULL,
-  `name` varchar(100) NOT NULL,
-  `description` text DEFAULT NULL,
-  `color_code` varchar(7) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    CONSTRAINT fk_comments_notice
+        FOREIGN KEY (notice_id)
+        REFERENCES notices(notice_id)
+        ON DELETE CASCADE,
 
---
--- Dumping data for table `categories`
---
+    CONSTRAINT fk_comments_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(user_id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
 
-INSERT INTO `categories` (`category_id`, `name`, `description`, `color_code`) VALUES
+
+-- ============================================================
+-- 6. NOTIFICATIONS TABLE
+-- ============================================================
+
+CREATE TABLE notifications (
+    notification_id INT(11) NOT NULL AUTO_INCREMENT,
+    user_id INT(11) NOT NULL,
+    message VARCHAR(255) NOT NULL,
+    is_read TINYINT(1) DEFAULT 0,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+
+    PRIMARY KEY (notification_id),
+    KEY idx_notification_user (user_id),
+    KEY idx_notification_read (is_read),
+
+    CONSTRAINT fk_notifications_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(user_id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
+
+
+-- ============================================================
+-- 7. ATTACHMENTS TABLE
+-- ============================================================
+
+CREATE TABLE attachments (
+    attachment_id INT(11) NOT NULL AUTO_INCREMENT,
+    notice_id INT(11) NOT NULL,
+    filename VARCHAR(255) NOT NULL,
+    filepath VARCHAR(500) NOT NULL,
+    uploaded_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+
+    PRIMARY KEY (attachment_id),
+    KEY idx_attachment_notice (notice_id),
+
+    CONSTRAINT fk_attachments_notice
+        FOREIGN KEY (notice_id)
+        REFERENCES notices(notice_id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
+
+
+-- ============================================================
+-- 8. AUDIT LOGS TABLE
+-- ============================================================
+
+CREATE TABLE audit_logs (
+    log_id INT(11) NOT NULL AUTO_INCREMENT,
+    user_id INT(11) DEFAULT NULL,
+    action VARCHAR(100) NOT NULL,
+    details TEXT DEFAULT NULL,
+    ip_address VARCHAR(45) DEFAULT NULL,
+    timestamp TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+
+    PRIMARY KEY (log_id),
+    KEY idx_audit_user (user_id),
+    KEY idx_audit_timestamp (timestamp),
+
+    CONSTRAINT fk_audit_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(user_id)
+        ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
+
+
+-- ============================================================
+-- 9. SETTINGS TABLE
+-- ============================================================
+
+CREATE TABLE settings (
+    setting_id INT(11) NOT NULL AUTO_INCREMENT,
+    setting_name VARCHAR(100) NOT NULL,
+    setting_value TEXT DEFAULT NULL,
+    description VARCHAR(255) DEFAULT NULL,
+
+    PRIMARY KEY (setting_id),
+    UNIQUE KEY unique_setting_name (setting_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
+
+
+-- ============================================================
+-- 10. USER NOTICE VIEWS TABLE
+-- ============================================================
+
+CREATE TABLE user_notice_views (
+    view_id INT(11) NOT NULL AUTO_INCREMENT,
+    user_id INT(11) NOT NULL,
+    notice_id INT(11) NOT NULL,
+    viewed_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP(),
+
+    PRIMARY KEY (view_id),
+    KEY idx_view_user (user_id),
+    KEY idx_view_notice (notice_id),
+
+    CONSTRAINT fk_views_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(user_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_views_notice
+        FOREIGN KEY (notice_id)
+        REFERENCES notices(notice_id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
+
+
+-- ============================================================
+-- SAMPLE DATA
+-- ============================================================
+
+-- USERS
+
+INSERT INTO users
+(user_id, username, email, password, first_name, last_name, phone, role, status, created_at)
+VALUES
+(1, 'admin', 'admin@college.edu.my',
+ '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
+ 'System', 'Administrator', NULL, 'admin', 'active', '2026-12-21 05:11:09'),
+
+(2, 'ali_student', 'ali@college.edu.my',
+ '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
+ 'Ali', 'Student', NULL, 'user', 'active', '2026-12-21 05:11:09'),
+
+(3, 'siti_lecturer', 'siti@college.edu.my',
+ '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
+ 'Siti', 'Lecturer', NULL, 'moderator', 'active', '2026-12-21 05:11:09');
+
+
+-- CATEGORIES
+
+INSERT INTO categories
+(category_id, name, description, color_code)
+VALUES
 (1, 'Academic', 'Exam schedules, assignment deadlines, and class updates', '#2563EB'),
 (2, 'Events', 'Campus activities, talks, and club events', '#16A34A'),
-(3, 'Maintenance', 'System downtime and facility maintenance notices', '#DC2626');
+(3, 'Maintenance', 'System downtime and facility maintenance notices', '#DC2626'),
+(4, 'General', 'General community announcements', '#C9A66B'),
+(5, 'Community Event', 'Community activities and events', '#16A34A'),
+(6, 'Security', 'Security-related announcements', '#DC2626'),
+(7, 'Lost & Found', 'Lost and found announcements', '#2563EB');
 
--- --------------------------------------------------------
 
---
--- Table structure for table `comments`
---
+-- NOTICES
 
-CREATE TABLE `comments` (
-  `comment_id` int(11) NOT NULL,
-  `notice_id` int(11) NOT NULL,
-  `user_id` int(11) NOT NULL,
-  `content` text NOT NULL,
-  `status` varchar(20) DEFAULT 'approved',
-  `created_at` timestamp NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+INSERT INTO notices
+(notice_id, title, content, summary, category_id, priority, user_id,
+ location, event_date, expiry_date, views, created_at)
+VALUES
+(1, 'Final Exam Timetable Released',
+ 'Please check the student portal for your final examination dates and venues.',
+ 'Final examination timetable announcement.',
+ 1, 'high', 1, NULL, NULL, '2026-12-31 23:59:59', 50, '2026-12-21 05:11:09'),
 
---
--- Dumping data for table `comments`
---
+(2, 'Annual Tech Talk 2026',
+ 'All IT diploma students are invited to attend the Tech Talk at Hall A this Friday.',
+ 'Annual technology talk for IT diploma students.',
+ 2, 'medium', 3, 'Hall A', '2026-12-25 10:00:00',
+ '2026-12-28 17:00:00', 32, '2026-12-21 05:11:09'),
 
-INSERT INTO `comments` (`comment_id`, `notice_id`, `user_id`, `content`, `status`, `created_at`) VALUES
+(3, 'Wi-Fi Maintenance Notice',
+ 'Campus Wi-Fi in Block B will be offline from 10:00 PM to 12:00 AM tonight.',
+ 'Scheduled campus Wi-Fi maintenance.',
+ 3, 'high', 1, 'Block B', NULL,
+ '2026-12-22 23:59:59', 18, '2026-12-21 05:11:09');
+
+
+-- BOOKMARKS
+
+INSERT INTO bookmarks
+(bookmark_id, user_id, notice_id, created_at)
+VALUES
+(1, 2, 1, '2026-12-21 05:11:09');
+
+
+-- COMMENTS
+
+-- Existing sample comments are approved.
+-- New comments default to pending.
+
+INSERT INTO comments
+(comment_id, notice_id, user_id, content, status, created_at)
+VALUES
 (1, 1, 2, 'Thank you for the update!', 'approved', '2026-12-21 05:11:09'),
 (2, 2, 2, 'Do we need to register before attending?', 'approved', '2026-12-21 05:11:09');
 
--- --------------------------------------------------------
 
---
--- Table structure for table `notices`
---
+-- NOTIFICATIONS
 
-CREATE TABLE `notices` (
-  `notice_id` int(11) NOT NULL,
-  `title` varchar(255) NOT NULL,
-  `content` text NOT NULL,
-  `category_id` int(11) DEFAULT NULL,
-  `priority` varchar(20) DEFAULT 'medium',
-  `user_id` int(11) DEFAULT NULL,
-  `expiry_date` datetime DEFAULT NULL,
-  `views` int(11) DEFAULT 0,
-  `created_at` timestamp NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+INSERT INTO notifications
+(notification_id, user_id, message, is_read, created_at)
+VALUES
+(1, 2, 'New high-priority notice: Final Exam Timetable Released',
+ 0, '2026-12-21 05:11:09'),
 
---
--- Dumping data for table `notices`
---
+(2, 3, 'ali_student commented on your notice: Annual Tech Talk 2026',
+ 1, '2026-12-21 05:11:09');
 
-INSERT INTO `notices` (`notice_id`, `title`, `content`, `category_id`, `priority`, `user_id`, `expiry_date`, `views`, `created_at`) VALUES
-(1, 'Final Exam Timetable Released', 'Please check the student portal for your final examination dates and venues.', 1, 'high', 1, '2026-12-31 23:59:59', 50, '2026-12-21 05:11:09'),
-(2, 'Annual Tech Talk 2026', 'All IT diploma students are invited to attend the Tech Talk at Hall A this Friday.', 2, 'medium', 3, '2026-12-28 17:00:00', 32, '2026-12-21 05:11:09'),
-(3, 'Wi-Fi Maintenance Notice', 'Campus Wi-Fi in Block B will be offline from 10:00 PM to 12:00 AM tonight.', 3, 'high', 1, '2026-12-22 23:59:59', 18, '2026-12-21 05:11:09');
 
--- --------------------------------------------------------
+-- ATTACHMENTS
 
---
--- Table structure for table `notifications`
---
+INSERT INTO attachments
+(attachment_id, notice_id, filename, filepath, uploaded_at)
+VALUES
+(1, 1, 'exam_timetable_2026.pdf',
+ 'uploads/exam_timetable_2026.pdf', '2026-12-21 05:11:09'),
 
-CREATE TABLE `notifications` (
-  `notification_id` int(11) NOT NULL,
-  `user_id` int(11) NOT NULL,
-  `message` varchar(255) NOT NULL,
-  `is_read` tinyint(1) DEFAULT 0,
-  `created_at` timestamp NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+(2, 2, 'tech_talk_poster.jpg',
+ 'uploads/tech_talk_poster.jpg', '2026-12-21 05:11:09');
 
---
--- Dumping data for table `notifications`
---
 
-INSERT INTO `notifications` (`notification_id`, `user_id`, `message`, `is_read`, `created_at`) VALUES
-(1, 2, 'New high-priority notice: Final Exam Timetable Released', 0, '2026-12-21 05:11:09'),
-(2, 3, 'ali_student commented on your notice: Annual Tech Talk 2026', 1, '2026-12-21 05:11:09');
+-- AUDIT LOGS
 
--- --------------------------------------------------------
+INSERT INTO audit_logs
+(log_id, user_id, action, details, ip_address, timestamp)
+VALUES
+(1, 1, 'ADD_NOTICE', 'Created notice ID 1: Final Exam Timetable Released',
+ '127.0.0.1', '2026-12-21 05:11:09'),
 
---
--- Table structure for table `settings`
---
+(2, 3, 'ADD_NOTICE', 'Created notice ID 2: Annual Tech Talk 2026',
+ '127.0.0.1', '2026-12-21 05:11:09');
 
-CREATE TABLE `settings` (
-  `setting_id` int(11) NOT NULL,
-  `setting_name` varchar(100) NOT NULL,
-  `setting_value` text DEFAULT NULL,
-  `description` varchar(255) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data for table `settings`
---
+-- SETTINGS
 
-INSERT INTO `settings` (`setting_id`, `setting_name`, `setting_value`, `description`) VALUES
+INSERT INTO settings
+(setting_id, setting_name, setting_value, description)
+VALUES
 (1, 'site_name', 'Campus Notice Board', 'Title shown on the main page'),
 (2, 'max_file_size', '5MB', 'Maximum upload size for notice attachments');
 
--- --------------------------------------------------------
 
---
--- Table structure for table `users`
---
+-- USER NOTICE VIEWS
 
-CREATE TABLE `users` (
-  `user_id` int(11) NOT NULL,
-  `username` varchar(50) NOT NULL,
-  `email` varchar(100) NOT NULL,
-  `password` varchar(255) NOT NULL,
-  `role` varchar(20) DEFAULT 'user',
-  `status` varchar(20) DEFAULT 'active',
-  `created_at` timestamp NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Dumping data for table `users`
---
-
-INSERT INTO `users` (`user_id`, `username`, `email`, `password`, `role`, `status`, `created_at`) VALUES
-(1, 'admin', 'admin@college.edu.my', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin', 'active', '2026-12-21 05:11:09'),
-(2, 'ali_student', 'ali@college.edu.my', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'user', 'active', '2026-12-21 05:11:09'),
-(3, 'siti_lecturer', 'siti@college.edu.my', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'moderator', 'active', '2026-12-21 05:11:09');
-
--- --------------------------------------------------------
-
---
--- Table structure for table `user_notice_views`
---
-
-CREATE TABLE `user_notice_views` (
-  `view_id` int(11) NOT NULL,
-  `user_id` int(11) NOT NULL,
-  `notice_id` int(11) NOT NULL,
-  `viewed_at` timestamp NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Dumping data for table `user_notice_views`
---
-
-INSERT INTO `user_notice_views` (`view_id`, `user_id`, `notice_id`, `viewed_at`) VALUES
+INSERT INTO user_notice_views
+(view_id, user_id, notice_id, viewed_at)
+VALUES
 (1, 2, 1, '2026-12-21 05:11:09'),
 (2, 2, 2, '2026-12-21 05:11:09');
 
---
--- Indexes for dumped tables
---
 
---
--- Indexes for table `attachments`
---
-ALTER TABLE `attachments`
-  ADD PRIMARY KEY (`attachment_id`),
-  ADD KEY `notice_id` (`notice_id`);
+-- ============================================================
+-- AUTO INCREMENT VALUES
+-- ============================================================
 
---
--- Indexes for table `audit_logs`
---
-ALTER TABLE `audit_logs`
-  ADD PRIMARY KEY (`log_id`),
-  ADD KEY `user_id` (`user_id`);
+ALTER TABLE users AUTO_INCREMENT = 4;
+ALTER TABLE categories AUTO_INCREMENT = 8;
+ALTER TABLE notices AUTO_INCREMENT = 4;
+ALTER TABLE bookmarks AUTO_INCREMENT = 2;
+ALTER TABLE comments AUTO_INCREMENT = 3;
+ALTER TABLE notifications AUTO_INCREMENT = 3;
+ALTER TABLE attachments AUTO_INCREMENT = 3;
+ALTER TABLE audit_logs AUTO_INCREMENT = 3;
+ALTER TABLE settings AUTO_INCREMENT = 3;
+ALTER TABLE user_notice_views AUTO_INCREMENT = 3;
 
---
--- Indexes for table `bookmarks`
---
-ALTER TABLE `bookmarks`
-  ADD PRIMARY KEY (`bookmark_id`),
-  ADD KEY `user_id` (`user_id`),
-  ADD KEY `notice_id` (`notice_id`);
-
---
--- Indexes for table `categories`
---
-ALTER TABLE `categories`
-  ADD PRIMARY KEY (`category_id`);
-
---
--- Indexes for table `comments`
---
-ALTER TABLE `comments`
-  ADD PRIMARY KEY (`comment_id`),
-  ADD KEY `notice_id` (`notice_id`),
-  ADD KEY `user_id` (`user_id`);
-
---
--- Indexes for table `notices`
---
-ALTER TABLE `notices`
-  ADD PRIMARY KEY (`notice_id`),
-  ADD KEY `category_id` (`category_id`),
-  ADD KEY `user_id` (`user_id`);
-
---
--- Indexes for table `notifications`
---
-ALTER TABLE `notifications`
-  ADD PRIMARY KEY (`notification_id`),
-  ADD KEY `user_id` (`user_id`);
-
---
--- Indexes for table `settings`
---
-ALTER TABLE `settings`
-  ADD PRIMARY KEY (`setting_id`),
-  ADD UNIQUE KEY `setting_name` (`setting_name`);
-
---
--- Indexes for table `users`
---
-ALTER TABLE `users`
-  ADD PRIMARY KEY (`user_id`),
-  ADD UNIQUE KEY `username` (`username`),
-  ADD UNIQUE KEY `email` (`email`);
-
---
--- Indexes for table `user_notice_views`
---
-ALTER TABLE `user_notice_views`
-  ADD PRIMARY KEY (`view_id`),
-  ADD KEY `user_id` (`user_id`),
-  ADD KEY `notice_id` (`notice_id`);
-
---
--- AUTO_INCREMENT for dumped tables
---
-
---
--- AUTO_INCREMENT for table `attachments`
---
-ALTER TABLE `attachments`
-  MODIFY `attachment_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
-
---
--- AUTO_INCREMENT for table `audit_logs`
---
-ALTER TABLE `audit_logs`
-  MODIFY `log_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
-
---
--- AUTO_INCREMENT for table `bookmarks`
---
-ALTER TABLE `bookmarks`
-  MODIFY `bookmark_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
-
---
--- AUTO_INCREMENT for table `categories`
---
-ALTER TABLE `categories`
-  MODIFY `category_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
-
---
--- AUTO_INCREMENT for table `comments`
---
-ALTER TABLE `comments`
-  MODIFY `comment_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
-
---
--- AUTO_INCREMENT for table `notices`
---
-ALTER TABLE `notices`
-  MODIFY `notice_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
-
---
--- AUTO_INCREMENT for table `notifications`
---
-ALTER TABLE `notifications`
-  MODIFY `notification_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
-
---
--- AUTO_INCREMENT for table `settings`
---
-ALTER TABLE `settings`
-  MODIFY `setting_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
-
---
--- AUTO_INCREMENT for table `users`
---
-ALTER TABLE `users`
-  MODIFY `user_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
-
---
--- AUTO_INCREMENT for table `user_notice_views`
---
-ALTER TABLE `user_notice_views`
-  MODIFY `view_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
-
---
--- Constraints for dumped tables
---
-
---
--- Constraints for table `attachments`
---
-ALTER TABLE `attachments`
-  ADD CONSTRAINT `attachments_ibfk_1` FOREIGN KEY (`notice_id`) REFERENCES `notices` (`notice_id`) ON DELETE CASCADE;
-
---
--- Constraints for table `audit_logs`
---
-ALTER TABLE `audit_logs`
-  ADD CONSTRAINT `audit_logs_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL;
-
---
--- Constraints for table `bookmarks`
---
-ALTER TABLE `bookmarks`
-  ADD CONSTRAINT `bookmarks_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
-  ADD CONSTRAINT `bookmarks_ibfk_2` FOREIGN KEY (`notice_id`) REFERENCES `notices` (`notice_id`) ON DELETE CASCADE;
-
---
--- Constraints for table `comments`
---
-ALTER TABLE `comments`
-  ADD CONSTRAINT `comments_ibfk_1` FOREIGN KEY (`notice_id`) REFERENCES `notices` (`notice_id`) ON DELETE CASCADE,
-  ADD CONSTRAINT `comments_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE;
-
---
--- Constraints for table `notices`
---
-ALTER TABLE `notices`
-  ADD CONSTRAINT `notices_ibfk_1` FOREIGN KEY (`category_id`) REFERENCES `categories` (`category_id`) ON DELETE SET NULL,
-  ADD CONSTRAINT `notices_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE;
-
---
--- Constraints for table `notifications`
---
-ALTER TABLE `notifications`
-  ADD CONSTRAINT `notifications_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE;
-
---
--- Constraints for table `user_notice_views`
---
-ALTER TABLE `user_notice_views`
-  ADD CONSTRAINT `user_notice_views_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
-  ADD CONSTRAINT `user_notice_views_ibfk_2` FOREIGN KEY (`notice_id`) REFERENCES `notices` (`notice_id`) ON DELETE CASCADE;
-COMMIT;
-
-/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
-/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
-/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+-- ============================================================
+-- END OF CNBS DATABASE
+-- ============================================================
