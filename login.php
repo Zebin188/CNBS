@@ -1,10 +1,101 @@
+
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/includes/database.php';
+
+start_secure_session();
+
+$error = '';
+$email = '';
+
+// If the user is already logged in, send them to the correct dashboard.
+if (is_logged_in()) {
+    $user = current_user();
+    $role = $user['role'] ?? 'user';
+
+    if ($role === 'admin') {
+        cnbs_redirect('admin-dashboard.php');
+    } else {
+        cnbs_redirect('user-dashboard.php');
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    $email = trim($_POST['email'] ?? '');
+    $password = $_POST['password'] ?? '';
+    $submittedToken = $_POST['csrf_token'] ?? '';
+
+    // Validate CSRF token.
+    if (!verify_csrf_token($submittedToken)) {
+        $error = 'Your session has expired. Please refresh the page and try again.';
+    } elseif ($email === '' || $password === '') {
+        $error = 'Please enter your email address and password.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = 'Please enter a valid email address.';
+    } else {
+
+        try {
+            $stmt = $conn->prepare(
+                "SELECT user_id, username, email, password, role, status
+                 FROM users
+                 WHERE email = ?
+                 LIMIT 1"
+            );
+
+            $stmt->bind_param('s', $email);
+            $stmt->execute();
+
+            $result = $stmt->get_result();
+            $user = $result->fetch_assoc();
+
+            $stmt->close();
+
+            if (
+                !$user ||
+                !password_verify($password, $user['password'])
+            ) {
+                $error = 'Invalid email address or password.';
+            } elseif (($user['status'] ?? '') !== 'active') {
+                $error = 'Your account is inactive. Please contact the administrator.';
+            } else {
+
+                // Create a secure authenticated session.
+                establish_user_session($user);
+
+                // Record successful login.
+                if (function_exists('log_audit')) {
+                    log_audit(
+                        $conn,
+                        (int) $user['user_id'],
+                        'LOGIN',
+                        'User logged in successfully.'
+                    );
+                }
+
+                // Redirect according to account role.
+                if ($user['role'] === 'admin') {
+                    cnbs_redirect('admin-dashboard.php');
+                } else {
+                    cnbs_redirect('user-dashboard.php');
+                }
+            }
+
+        } catch (Throwable $e) {
+            error_log('CNBS login error: ' . $e->getMessage());
+            $error = 'Unable to process your login right now. Please try again.';
+        }
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login | CNBS</title>
-
     <link rel="stylesheet" href="CSS/style.css">
 
     <style>
@@ -12,8 +103,7 @@
             box-sizing: border-box;
         }
 
-        html,
-        body {
+        html, body {
             overflow-x: hidden;
             max-width: 100%;
         }
@@ -39,7 +129,7 @@
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
         }
 
-        .login-wrapper .brand {
+        .brand {
             display: block;
             text-align: center;
             margin-bottom: 30px;
@@ -60,17 +150,16 @@
             margin-bottom: 12px;
         }
 
-        .login-wrapper .brand h1 {
+        .brand h1 {
             margin: 0;
             color: #292929;
             font-size: 25px;
             line-height: 1.25;
         }
 
-        .login-wrapper .brand p {
+        .brand p {
             color: #777;
             font-size: 13px;
-            font-weight: normal;
             margin-top: 8px;
         }
 
@@ -115,20 +204,23 @@
             box-shadow: 0 0 0 2px rgba(197, 164, 109, 0.15);
         }
 
-        .form-options {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
+        .login-error {
+            background: #fff0f0;
+            color: #a12626;
+            border: 1px solid #e7baba;
+            border-radius: 7px;
+            padding: 12px;
+            margin-bottom: 20px;
             font-size: 13px;
-            margin-bottom: 23px;
+            line-height: 1.5;
         }
 
-        .remember {
+        .form-options {
             display: flex;
+            justify-content: flex-end;
             align-items: center;
-            gap: 6px;
-            color: #555;
+            font-size: 13px;
+            margin-bottom: 23px;
         }
 
         .form-options a,
@@ -192,7 +284,7 @@
                 font-size: 20px;
             }
 
-            .login-wrapper .brand h1 {
+            .brand h1 {
                 font-size: 21px;
             }
 
@@ -204,79 +296,84 @@
                 padding: 12px;
                 font-size: 16px;
             }
-
-            .form-options {
-                flex-wrap: wrap;
-                gap: 8px;
-            }
         }
     </style>
 </head>
 
 <body>
+<main class="login-wrapper">
 
-    <main class="login-wrapper">
+    <div class="brand">
+        <div class="brand-logo">CNBS</div>
+        <h1>Community Notice Board</h1>
+        <p>Stay Connected. Stay Informed.</p>
+    </div>
 
-        <div class="brand">
-            <div class="brand-logo">CNBS</div>
-            <h1>Community Notice Board</h1>
-            <p>Stay Connected. Stay Informed.</p>
+    <div class="login-heading">
+        <h2>Welcome Back</h2>
+        <p>Sign in to access your community account.</p>
+    </div>
+
+    <?php if ($error !== ''): ?>
+        <div class="login-error" role="alert">
+            <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
+        </div>
+    <?php endif; ?>
+
+    <form action="login.php" method="POST">
+
+        <input
+            type="hidden"
+            name="csrf_token"
+            value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>"
+        >
+
+        <div class="form-group">
+            <label for="email">Email Address</label>
+            <input
+                type="email"
+                id="email"
+                name="email"
+                placeholder="Enter your email address"
+                value="<?= htmlspecialchars($email, ENT_QUOTES, 'UTF-8') ?>"
+                autocomplete="email"
+                required
+            >
         </div>
 
-        <div class="login-heading">
-            <h2>Welcome Back</h2>
-            <p>Sign in to access your community account.</p>
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+            >
         </div>
 
-        <form action="#" method="POST">
-
-            <div class="form-group">
-                <label for="email">Email Address</label>
-                <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    placeholder="Enter your email address"
-                    required
-                >
-            </div>
-
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input
-                    type="password"
-                    id="password"
-                    name="password"
-                    placeholder="Enter your password"
-                    required
-                >
-            </div>
-
-            <div class="form-options">
-                <label class="remember">
-                    <input type="checkbox" name="remember">
-                    Remember Me
-                </label>
-
-                <a href="#">Forgot Password?</a>
-            </div>
-
-            <button type="submit" class="login-btn">
-                Login to Account
-            </button>
-
-        </form>
-
-        <div class="register-link">
-            Don't have an account?
-            <a href="register.php">Create an Account</a>
+        <div class="form-options">
+            <a href="#" title="Password recovery is not connected yet">
+                Forgot Password?
+            </a>
         </div>
 
-        <a href="index.php" class="back-home">
-            ← Back to Homepage
-        </a>
+        <button type="submit" class="login-btn">
+            Login to Account
+        </button>
 
-    </main>
+    </form>
 
+    <div class="register-link">
+        Don't have an account?
+        <a href="register.php">Create an Account</a>
+    </div>
+
+    <a href="index.php" class="back-home">
+        &larr; Back to Homepage
+    </a>
+
+</main>
 </body>
 </html>
