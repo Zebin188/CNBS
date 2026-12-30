@@ -200,13 +200,17 @@ function cnbs_base_path(): string
         (string) ($_SERVER['SCRIPT_NAME'] ?? '/')
     );
 
-    $directory = dirname($scriptName);
+    // Find the project root when the executing file is
+    // inside api/ or includes/, including nested folders.
+    foreach (['/api/', '/includes/'] as $marker) {
+        $position = strpos($scriptName, $marker);
 
-    if (in_array(basename($directory), ['api', 'includes'], true)) {
-        $directory = dirname($directory);
+        if ($position !== false) {
+            return rtrim(substr($scriptName, 0, $position), '/');
+        }
     }
 
-    return rtrim($directory, '/');
+    return rtrim(dirname($scriptName), '/');
 }
 
 /**
